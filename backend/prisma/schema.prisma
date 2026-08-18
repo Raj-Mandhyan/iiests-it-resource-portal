@@ -1,0 +1,81 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum ResourceType {
+  NOTES
+  SYLLABUS
+  LAB
+  QUESTION_PAPER
+  REFERENCE
+}
+
+model Subject {
+  id        String     @id @default(cuid())
+  name      String
+  code      String?
+  semester  Int
+  resources Resource[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([semester])
+}
+
+model Resource {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  type        ResourceType
+  fileUrl     String
+  subjectId   String
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([subjectId])
+  @@index([type])
+}
+
+enum Role {
+  ADMIN
+  JUNIOR
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String?
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(ADMIN)
+  juniorProfile JuniorProfile?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model JuniorProfile {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName    String
+  phone       String
+  city        String
+  state       String
+  hostel      String
+  room        String?
+  hobbies     String
+  dateOfBirth DateTime?
+  bio         String?
+  interests   String?
+  github      String?
+  linkedin    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+

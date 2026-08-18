@@ -1,0 +1,21 @@
+# Ignore node_modules, build directories, and environment secrets
+node_modules/
+dist/
+.env
+.env.local
+.env.example
+.env.development.local
+.env.test.local
+.env.production.local
+.next/
+out/
+build/
+
+# IDE files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
