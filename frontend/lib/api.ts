@@ -10,9 +10,9 @@ const getApiBaseUrl = (): string => {
       const normalized = backendUrl.endsWith('/') ? backendUrl.slice(0, -1) : backendUrl;
       return `${normalized}/api`;
     }
-    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    return process.env.NEXT_PUBLIC_API_URL || '/api';
   } else {
-    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    return process.env.NEXT_PUBLIC_API_URL || '/api';
   }
 };
 
