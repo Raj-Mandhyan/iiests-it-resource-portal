@@ -5,6 +5,7 @@ import { api } from '../../../lib/api';
 
 interface JuniorUser {
   id: string;
+  gsuiteEmail: string;
   email: string;
   role: string;
   name: string | null;
@@ -22,6 +23,8 @@ interface JuniorUser {
     github: string | null;
     linkedin: string | null;
     dateOfBirth?: string | null;
+    personalEmail?: string | null;
+    photoDriveLink?: string | null;
     createdAt: string;
     updatedAt: string;
   } | null;

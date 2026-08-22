@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { prisma } from '../config/db';
 import { AppError } from '../middleware/error.middleware';
+import { isValidEmail, isValidGoogleDriveUrl } from '../utils/validation.helper';
 
 export const getProfile = async (
   req: any,
@@ -20,7 +21,7 @@ export const getProfile = async (
         user: {
           select: {
             id: true,
-            email: true,
+            gsuiteEmail: true,
             role: true,
             createdAt: true,
           },
@@ -33,9 +34,17 @@ export const getProfile = async (
       return next(new AppError('Junior profile not found.', 404));
     }
 
+    const responseData = {
+      ...profile,
+      user: {
+        ...profile.user,
+        email: profile.user.gsuiteEmail,
+      },
+    };
+
     res.status(200).json({
       success: true,
-      data: profile,
+      data: responseData,
     });
   } catch (error) {
     next(error);
@@ -66,6 +75,8 @@ export const updateProfile = async (
       github,
       linkedin,
       dateOfBirth,
+      personalEmail,
+      photoDriveLink,
     } = req.body;
 
     // Check if JuniorProfile exists
@@ -145,6 +156,20 @@ export const updateProfile = async (
       return next(new AppError('Hobbies description is required.', 400));
     }
 
+    if (personalEmail !== undefined) {
+      if (typeof personalEmail !== 'string' || !isValidEmail(personalEmail)) {
+        res.status(400);
+        return next(new AppError('Invalid personal email format.', 400));
+      }
+    }
+
+    if (photoDriveLink !== undefined) {
+      if (typeof photoDriveLink !== 'string' || !isValidGoogleDriveUrl(photoDriveLink)) {
+        res.status(400);
+        return next(new AppError('Invalid photo Google Drive link. Must be a valid Google Drive URL.', 400));
+      }
+    }
+
     // URL validations
     const validateUrl = (urlStr: string, fieldName: string) => {
       if (urlStr && urlStr.trim() !== '') {
@@ -190,12 +215,14 @@ export const updateProfile = async (
           interests: interests !== undefined ? (interests ? interests.trim() : null) : undefined,
           github: github !== undefined ? (github ? github.trim() : null) : undefined,
           linkedin: linkedin !== undefined ? (linkedin ? linkedin.trim() : null) : undefined,
+          personalEmail: personalEmail !== undefined ? personalEmail.toLowerCase().trim() : undefined,
+          photoDriveLink: photoDriveLink !== undefined ? photoDriveLink.trim() : undefined,
         },
         include: {
           user: {
             select: {
               id: true,
-              email: true,
+              gsuiteEmail: true,
               role: true,
               createdAt: true,
             },
@@ -204,10 +231,18 @@ export const updateProfile = async (
       });
     });
 
+    const responseData = {
+      ...updatedProfile,
+      user: {
+        ...updatedProfile.user,
+        email: updatedProfile.user.gsuiteEmail,
+      },
+    };
+
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully.',
-      data: updatedProfile,
+      data: responseData,
     });
   } catch (error) {
     next(error);

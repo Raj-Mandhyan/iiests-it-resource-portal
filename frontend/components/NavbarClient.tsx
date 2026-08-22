@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 
 interface UserSession {
   id: string;
+  gsuiteEmail: string;
   email: string;
   role: string;
   name?: string | null;
@@ -178,7 +179,7 @@ export default function NavbarClient() {
                     {user.name || 'Portal User'}
                   </h3>
                   <p className="text-[9px] text-slate-500 font-mono font-bold uppercase tracking-wider mt-0.5">
-                    {user.role} // {user.email}
+                    {user.role} // {user.gsuiteEmail || user.email}
                   </p>
                 </div>
                 <button

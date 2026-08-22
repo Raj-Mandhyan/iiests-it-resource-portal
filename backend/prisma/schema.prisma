@@ -51,7 +51,7 @@ enum Role {
 model User {
   id            String         @id @default(cuid())
   name          String?
-  email         String         @unique
+  gsuiteEmail   String         @unique
   passwordHash  String
   role          Role           @default(ADMIN)
   juniorProfile JuniorProfile?
@@ -60,22 +60,24 @@ model User {
 }
 
 model JuniorProfile {
-  id          String    @id @default(cuid())
-  userId      String    @unique
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fullName    String
-  phone       String
-  city        String
-  state       String
-  hostel      String
-  room        String?
-  hobbies     String
-  dateOfBirth DateTime?
-  bio         String?
-  interests   String?
-  github      String?
-  linkedin    String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName       String
+  phone          String
+  city           String
+  state          String
+  hostel         String
+  room           String?
+  hobbies        String
+  dateOfBirth    DateTime?
+  bio            String?
+  interests      String?
+  github         String?
+  linkedin       String?
+  personalEmail  String?
+  photoDriveLink String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }
 

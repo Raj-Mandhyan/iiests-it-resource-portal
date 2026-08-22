@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../config/db';
 import { AppError } from '../middleware/error.middleware';
-import { isValidEmail } from '../utils/validation.helper';
+import { isValidEmail, isValidGoogleDriveUrl } from '../utils/validation.helper';
 
 export const login = async (
   req: Request,
@@ -26,7 +26,7 @@ export const login = async (
 
     // Find admin user
     const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { gsuiteEmail: email.toLowerCase().trim() },
     });
 
     // If user does not exist, run a dummy compare to prevent timing attacks
@@ -53,7 +53,7 @@ export const login = async (
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
+      { id: user.id, gsuiteEmail: user.gsuiteEmail, email: user.gsuiteEmail, role: user.role },
       secret,
       { expiresIn: '24h' }
     );
@@ -71,7 +71,8 @@ export const login = async (
       success: true,
       data: {
         id: user.id,
-        email: user.email,
+        gsuiteEmail: user.gsuiteEmail,
+        email: user.gsuiteEmail,
         role: user.role,
       },
     });
@@ -130,7 +131,9 @@ export const register = async (
   try {
     const {
       fullName,
-      email,
+      gsuiteEmail,
+      personalEmail,
+      photoDriveLink,
       phone,
       city,
       state,
@@ -152,9 +155,19 @@ export const register = async (
       return next(new AppError('Full Name must be at least 2 characters.', 400));
     }
 
-    if (!email || typeof email !== 'string' || !isValidEmail(email)) {
+    if (!gsuiteEmail || typeof gsuiteEmail !== 'string' || !isValidEmail(gsuiteEmail)) {
       res.status(400);
-      return next(new AppError('Invalid email format.', 400));
+      return next(new AppError('Invalid G-Suite email format.', 400));
+    }
+
+    if (!personalEmail || typeof personalEmail !== 'string' || !isValidEmail(personalEmail)) {
+      res.status(400);
+      return next(new AppError('Invalid personal email format.', 400));
+    }
+
+    if (!photoDriveLink || typeof photoDriveLink !== 'string' || !isValidGoogleDriveUrl(photoDriveLink)) {
+      res.status(400);
+      return next(new AppError('Invalid photo Google Drive link. Must be a valid Google Drive URL.', 400));
     }
 
     // Phone validation
@@ -237,12 +250,12 @@ export const register = async (
 
     // 2. Check for duplicate account
     const existingUser = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { gsuiteEmail: gsuiteEmail.toLowerCase().trim() },
     });
 
     if (existingUser) {
       res.status(409);
-      return next(new AppError('An account with this email address already exists.', 409));
+      return next(new AppError('An account with this G-Suite email address already exists.', 409));
     }
 
     // 3. Hash password
@@ -253,7 +266,7 @@ export const register = async (
     const newUser = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
-          email: email.toLowerCase().trim(),
+          gsuiteEmail: gsuiteEmail.toLowerCase().trim(),
           name: fullName.trim(),
           passwordHash,
           role: 'JUNIOR',
@@ -275,6 +288,8 @@ export const register = async (
           interests: interests ? interests.trim() : null,
           github: github ? github.trim() : null,
           linkedin: linkedin ? linkedin.trim() : null,
+          personalEmail: personalEmail.toLowerCase().trim(),
+          photoDriveLink: photoDriveLink.trim(),
         },
       });
 
@@ -290,7 +305,7 @@ export const register = async (
     }
 
     const token = jwt.sign(
-      { id: newUser.id, email: newUser.email, role: newUser.role },
+      { id: newUser.id, gsuiteEmail: newUser.gsuiteEmail, email: newUser.gsuiteEmail, role: newUser.role },
       secret,
       { expiresIn: '24h' }
     );
@@ -307,7 +322,8 @@ export const register = async (
       success: true,
       data: {
         id: newUser.id,
-        email: newUser.email,
+        gsuiteEmail: newUser.gsuiteEmail,
+        email: newUser.gsuiteEmail,
         role: newUser.role,
         name: newUser.name,
       },

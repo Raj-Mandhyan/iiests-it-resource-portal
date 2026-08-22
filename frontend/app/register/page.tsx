@@ -12,7 +12,9 @@ export default function Register() {
 
   // Form Fields State
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [gsuiteEmail, setGsuiteEmail] = useState('');
+  const [personalEmail, setPersonalEmail] = useState('');
+  const [photoDriveLink, setPhotoDriveLink] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -38,8 +40,35 @@ export default function Register() {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setError('Please provide a valid email address.');
+    if (!emailRegex.test(gsuiteEmail)) {
+      setError('Please provide a valid G-Suite email address.');
+      return false;
+    }
+
+    if (!emailRegex.test(personalEmail)) {
+      setError('Please provide a valid personal email address.');
+      return false;
+    }
+
+    if (photoDriveLink.trim() === '') {
+      setError('Google Drive photo link is required.');
+      return false;
+    }
+
+    const isValidGoogleDriveUrl = (url: string): boolean => {
+      try {
+        const parsed = new URL(url);
+        return (
+          (parsed.hostname === 'drive.google.com' || parsed.hostname === 'docs.google.com') &&
+          (parsed.pathname.includes('/file/d/') || parsed.pathname.includes('/open') || parsed.pathname.includes('/d/'))
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    if (!isValidGoogleDriveUrl(photoDriveLink)) {
+      setError('Please provide a valid Google Drive URL for your photo.');
       return false;
     }
 
@@ -135,7 +164,9 @@ export default function Register() {
     setLoading(true);
     const payload = {
       fullName: fullName.trim(),
-      email: email.toLowerCase().trim(),
+      gsuiteEmail: gsuiteEmail.toLowerCase().trim(),
+      personalEmail: personalEmail.toLowerCase().trim(),
+      photoDriveLink: photoDriveLink.trim(),
       phone: phone.trim(),
       city: city.trim(),
       state: state.trim(),
@@ -196,8 +227,7 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          
-          {/* SECTION 1: ACCOUNT INFORMATION */}
+                 {/* SECTION 1: ACCOUNT INFORMATION */}
           <div className="space-y-4">
             <h3 className="text-[9px] font-mono font-bold text-indigo-400 uppercase tracking-widest border-b border-slate-800 pb-1.5">
               [01] Account Credentials
@@ -217,19 +247,32 @@ export default function Register() {
               </div>
 
               <div className="space-y-1 text-left">
-                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">IT Email Address</label>
+                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">G-Suite Email Address</label>
                 <input
                   type="email"
                   required
                   disabled={loading}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="raj.it30@portal.ac"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+                  value={gsuiteEmail}
+                  onChange={(e) => setGsuiteEmail(e.target.value)}
+                  placeholder="your.name@iiests.ac.in"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
                 />
               </div>
 
               <div className="space-y-1 text-left">
+                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">Personal Email Address</label>
+                <input
+                  type="email"
+                  required
+                  disabled={loading}
+                  value={personalEmail}
+                  onChange={(e) => setPersonalEmail(e.target.value)}
+                  placeholder="yourname@gmail.com"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+                />
+              </div>
+
+              <div className="space-y-1 text-left sm:col-span-2">
                 <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">Date of Birth</label>
                 <input
                   type="date"
@@ -238,7 +281,7 @@ export default function Register() {
                   value={dateOfBirth}
                   max={new Date().toISOString().split('T')[0]}
                   onChange={(e) => setDateOfBirth(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors cursor-pointer"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors cursor-pointer"
                 />
               </div>
 
@@ -251,7 +294,7 @@ export default function Register() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Min 6 characters"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
                 />
               </div>
 
@@ -264,7 +307,7 @@ export default function Register() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
                 />
               </div>
             </div>
@@ -424,7 +467,7 @@ export default function Register() {
                   value={github}
                   onChange={(e) => setGithub(e.target.value)}
                   placeholder="https://github.com/username"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
                 />
               </div>
 
@@ -436,9 +479,32 @@ export default function Register() {
                   value={linkedin}
                   onChange={(e) => setLinkedin(e.target.value)}
                   placeholder="https://linkedin.com/in/username"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
                 />
               </div>
+            </div>
+          </div>
+
+          {/* SECTION 6: PROFILE PHOTO */}
+          <div className="space-y-4">
+            <h3 className="text-[9px] font-mono font-bold text-indigo-400 uppercase tracking-widest border-b border-slate-800 pb-1.5">
+              [06] Profile Photo
+            </h3>
+            
+            <div className="space-y-1 text-left">
+              <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">G-Drive Link of Your Photo</label>
+              <input
+                type="text"
+                required
+                disabled={loading}
+                value={photoDriveLink}
+                onChange={(e) => setPhotoDriveLink(e.target.value)}
+                placeholder="https://drive.google.com/file/d/..."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-550/20 focus:border-indigo-500 transition-colors"
+              />
+              <p className="text-[10px] text-slate-500 font-medium leading-relaxed mt-1 font-sans">
+                Upload your photo to Google Drive, set sharing to &apos;Anyone with the link&apos; → Viewer, then paste the file link here.
+              </p>
             </div>
           </div>
 

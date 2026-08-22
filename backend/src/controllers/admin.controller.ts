@@ -14,7 +14,7 @@ export const getAdmins = async (
       select: {
         id: true,
         name: true,
-        email: true,
+        gsuiteEmail: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -24,9 +24,14 @@ export const getAdmins = async (
       },
     });
 
+    const adminsWithEmail = admins.map(admin => ({
+      ...admin,
+      email: admin.gsuiteEmail,
+    }));
+
     res.status(200).json({
       success: true,
-      data: admins,
+      data: adminsWithEmail,
     });
   } catch (error) {
     next(error);
@@ -63,7 +68,7 @@ export const createAdmin = async (
 
     // Check if email already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+      where: { gsuiteEmail: normalizedEmail },
     });
     if (existingUser) {
       res.status(400);
@@ -78,23 +83,28 @@ export const createAdmin = async (
     const user = await prisma.user.create({
       data: {
         name: name.trim(),
-        email: normalizedEmail,
+        gsuiteEmail: normalizedEmail,
         passwordHash,
         role: 'ADMIN',
       },
       select: {
         id: true,
         name: true,
-        email: true,
+        gsuiteEmail: true,
         role: true,
         createdAt: true,
         updatedAt: true,
       },
     });
 
+    const userWithEmail = {
+      ...user,
+      email: user.gsuiteEmail,
+    };
+
     res.status(201).json({
       success: true,
-      data: user,
+      data: userWithEmail,
     });
   } catch (error) {
     next(error);
@@ -162,7 +172,7 @@ export const getJuniors = async (
     if (search && typeof search === 'string' && search.trim() !== '') {
       const searchStr = search.trim();
       whereClause.OR = [
-        { email: { contains: searchStr, mode: 'insensitive' } },
+        { gsuiteEmail: { contains: searchStr, mode: 'insensitive' } },
         { name: { contains: searchStr, mode: 'insensitive' } },
         {
           juniorProfile: {
@@ -181,7 +191,7 @@ export const getJuniors = async (
       where: whereClause,
       select: {
         id: true,
-        email: true,
+        gsuiteEmail: true,
         role: true,
         name: true,
         createdAt: true,
@@ -192,9 +202,14 @@ export const getJuniors = async (
       },
     });
 
+    const juniorsWithEmail = juniors.map(j => ({
+      ...j,
+      email: j.gsuiteEmail,
+    }));
+
     res.status(200).json({
       success: true,
-      data: juniors,
+      data: juniorsWithEmail,
     });
   } catch (error) {
     next(error);

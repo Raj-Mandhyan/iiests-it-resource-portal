@@ -174,8 +174,8 @@ export const api = {
     });
   },
 
-  login: async (email: string, password: string): Promise<ApiResponse<{ id: string; email: string; role: string }>> => {
-    return fetchJson<{ id: string; email: string; role: string }>('/auth/login', {
+  login: async (email: string, password: string): Promise<ApiResponse<{ id: string; gsuiteEmail: string; email: string; role: string }>> => {
+    return fetchJson<{ id: string; gsuiteEmail: string; email: string; role: string }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
@@ -204,12 +204,12 @@ export const api = {
     });
   },
 
-  getMe: async (): Promise<ApiResponse<{ id: string; email: string; role: string; name?: string | null }>> => {
-    return fetchJson<{ id: string; email: string; role: string; name?: string | null }>('/auth/me');
+  getMe: async (): Promise<ApiResponse<{ id: string; gsuiteEmail: string; email: string; role: string; name?: string | null }>> => {
+    return fetchJson<{ id: string; gsuiteEmail: string; email: string; role: string; name?: string | null }>('/auth/me');
   },
 
-  register: async (data: any): Promise<ApiResponse<{ id: string; email: string; role: string; name: string }>> => {
-    return fetchJson<{ id: string; email: string; role: string; name: string }>('/auth/register', {
+  register: async (data: any): Promise<ApiResponse<{ id: string; gsuiteEmail: string; email: string; role: string; name: string }>> => {
+    return fetchJson<{ id: string; gsuiteEmail: string; email: string; role: string; name: string }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
     });

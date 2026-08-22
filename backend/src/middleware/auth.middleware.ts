@@ -6,8 +6,10 @@ import { AppError } from './error.middleware';
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
+    gsuiteEmail: string;
     email: string;
     role: string;
+    name?: string | null;
   };
 }
 
@@ -45,7 +47,7 @@ export const requireAuth = async (
       where: { id: decoded.id },
       select: {
         id: true,
-        email: true,
+        gsuiteEmail: true,
         role: true,
         name: true,
       },
@@ -56,7 +58,13 @@ export const requireAuth = async (
       return next(new AppError('User not found. Please log in again.', 401));
     }
 
-    req.user = user;
+    req.user = {
+      id: user.id,
+      gsuiteEmail: user.gsuiteEmail,
+      email: user.gsuiteEmail,
+      role: user.role,
+      name: user.name,
+    };
     next();
   } catch (error) {
     next(error);

@@ -13,7 +13,7 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
 
-  const [adminUser, setAdminUser] = useState<{ id: string; email: string; role: string } | null>(null);
+  const [adminUser, setAdminUser] = useState<{ id: string; gsuiteEmail: string; email: string; role: string } | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export default function AdminLayout({
           {adminUser && (
             <div className="text-left text-xs text-slate-550 dark:text-slate-400 truncate max-w-[200px] md:max-w-none space-y-1">
               <span className="hidden md:block font-bold text-[8px] uppercase tracking-widest text-slate-400 dark:text-slate-500">OPERATOR_ID</span>
-              <span className="font-semibold truncate block text-[10px] md:text-xs text-slate-800 dark:text-slate-350">{adminUser.email}</span>
+              <span className="font-semibold truncate block text-[10px] md:text-xs text-slate-800 dark:text-slate-350">{adminUser.gsuiteEmail || adminUser.email}</span>
             </div>
           )}
           <button

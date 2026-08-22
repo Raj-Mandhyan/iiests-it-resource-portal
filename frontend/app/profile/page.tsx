@@ -19,14 +19,37 @@ interface ProfileData {
   github: string | null;
   linkedin: string | null;
   dateOfBirth?: string | null;
+  personalEmail: string | null;
+  photoDriveLink: string | null;
   createdAt: string;
   user: {
     id: string;
     email: string;
+    gsuiteEmail: string;
     role: string;
     createdAt: string;
   };
 }
+
+const getDirectDriveLink = (url?: string | null) => {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'drive.google.com') {
+      const match = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        return `https://drive.google.com/uc?export=view&id=${match[1]}`;
+      }
+      const id = parsed.searchParams.get('id');
+      if (id) {
+        return `https://drive.google.com/uc?export=view&id=${id}`;
+      }
+    }
+    return url;
+  } catch {
+    return null;
+  }
+};
 
 export default function Profile() {
   const router = useRouter();
@@ -53,6 +76,8 @@ export default function Profile() {
   const [github, setGithub] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [personalEmail, setPersonalEmail] = useState('');
+  const [photoDriveLink, setPhotoDriveLink] = useState('');
 
   // Password Change State
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
@@ -91,6 +116,8 @@ export default function Profile() {
     setGithub(data.github || '');
     setLinkedin(data.linkedin || '');
     setDateOfBirth(data.dateOfBirth ? data.dateOfBirth.split('T')[0] : '');
+    setPersonalEmail(data.personalEmail || '');
+    setPhotoDriveLink(data.photoDriveLink || '');
   };
 
   useEffect(() => {
@@ -146,6 +173,39 @@ export default function Profile() {
       return;
     }
 
+    if (personalEmail.trim() === '') {
+      setEditError('Personal email cannot be empty.');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(personalEmail)) {
+      setEditError('Please provide a valid personal email.');
+      return;
+    }
+
+    if (photoDriveLink.trim() === '') {
+      setEditError('Photo G-Drive link cannot be empty.');
+      return;
+    }
+
+    const isValidGoogleDriveUrl = (url: string): boolean => {
+      try {
+        const parsed = new URL(url);
+        return (
+          (parsed.hostname === 'drive.google.com' || parsed.hostname === 'docs.google.com') &&
+          (parsed.pathname.includes('/file/d/') || parsed.pathname.includes('/open') || parsed.pathname.includes('/d/'))
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    if (!isValidGoogleDriveUrl(photoDriveLink)) {
+      setEditError('Please provide a valid Google Drive URL for your photo.');
+      return;
+    }
+
     if (hobbies.trim() === '') {
       setEditError('Hobbies list cannot be empty.');
       return;
@@ -193,6 +253,8 @@ export default function Profile() {
       interests: interests.trim() !== '' ? interests.trim() : null,
       github: github.trim() !== '' ? github.trim() : null,
       linkedin: linkedin.trim() !== '' ? linkedin.trim() : null,
+      personalEmail: personalEmail.toLowerCase().trim(),
+      photoDriveLink: photoDriveLink.trim(),
     };
 
     try {
@@ -300,8 +362,25 @@ export default function Profile() {
               {/* Avatar Initial Ring */}
               <div className="flex flex-col items-center text-center mt-6 space-y-4">
                 <div className="relative">
-                  <div className="flex items-center justify-center w-20 h-20 rounded-full bg-indigo-955/40 bg-indigo-950/40 text-indigo-450 font-mono font-black text-2xl border-2 border-indigo-850 shadow-inner hover:border-indigo-400 transition-all duration-300">
-                    {getInitials(profile.fullName)}
+                  <div className="flex items-center justify-center w-20 h-20 rounded-full bg-indigo-950/40 text-indigo-400 font-mono font-black text-2xl border-2 border-indigo-900/30 shadow-inner hover:border-indigo-400 transition-all duration-300 overflow-hidden relative">
+                    {profile.photoDriveLink ? (
+                      <>
+                        <img 
+                          src={getDirectDriveLink(profile.photoDriveLink) || ''} 
+                          alt={profile.fullName}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center -z-10 bg-indigo-955/40">
+                          {getInitials(profile.fullName)}
+                        </span>
+                      </>
+                    ) : (
+                      getInitials(profile.fullName)
+                    )}
                   </div>
                   <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-emerald-500 rounded-full border-2 border-slate-900 flex items-center justify-center text-white" title="Active Account">
                     <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
@@ -324,8 +403,13 @@ export default function Profile() {
               <div className="mt-8 border-t border-slate-800 pt-5 space-y-4 text-xs">
                 
                 <div className="flex justify-between items-start gap-4 text-left">
-                  <span className="font-mono font-bold text-slate-500 text-[9px] uppercase tracking-wider">// Email:</span>
-                  <span className="font-semibold text-slate-200 break-all">{profile.user.email}</span>
+                  <span className="font-mono font-bold text-slate-500 text-[9px] uppercase tracking-wider">// G-Suite Email:</span>
+                  <span className="font-semibold text-slate-200 break-all">{profile.user.gsuiteEmail || profile.user.email}</span>
+                </div>
+
+                <div className="flex justify-between items-start gap-4 text-left">
+                  <span className="font-mono font-bold text-slate-500 text-[9px] uppercase tracking-wider">// Personal Email:</span>
+                  <span className="font-semibold text-slate-200 break-all">{profile.personalEmail || '—'}</span>
                 </div>
 
                 <div className="flex justify-between items-start gap-4 text-left">
@@ -586,29 +670,52 @@ export default function Profile() {
                         onChange={(e) => setHobbies(e.target.value)}
                         className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                       />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-1 text-left">
-                        <label className="block text-[9px] font-mono font-bold text-slate-450 uppercase tracking-widest">GitHub Profile URL</label>
-                        <input
-                          type="text"
-                          disabled={editLoading}
-                          value={github}
-                          onChange={(e) => setGithub(e.target.value)}
-                          className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                        />
-                      </div>
-
-                      <div className="space-y-1 text-left">
-                        <label className="block text-[9px] font-mono font-bold text-slate-455 dark:text-slate-450 uppercase tracking-widest">LinkedIn Profile URL</label>
-                        <input
-                          type="text"
-                          disabled={editLoading}
-                          value={linkedin}
-                          onChange={(e) => setLinkedin(e.target.value)}
-                          className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1 text-left">
+                          <label className="block text-[9px] font-mono font-bold text-slate-450 uppercase tracking-widest">GitHub Profile URL</label>
+                          <input
+                            type="text"
+                            disabled={editLoading}
+                            value={github}
+                            onChange={(e) => setGithub(e.target.value)}
+                            className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                          />
+                        </div>
+                        <div className="space-y-1 text-left">
+                          <label className="block text-[9px] font-mono font-bold text-slate-455 dark:text-slate-450 uppercase tracking-widest">LinkedIn Profile URL</label>
+                          <input
+                            type="text"
+                            disabled={editLoading}
+                            value={linkedin}
+                            onChange={(e) => setLinkedin(e.target.value)}
+                            className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                          />
+                        </div>
+                        <div className="space-y-1 text-left sm:col-span-2">
+                          <label className="block text-[9px] font-mono font-bold text-slate-455 dark:text-slate-450 uppercase tracking-widest">Personal Email Address</label>
+                          <input
+                            type="email"
+                            required
+                            disabled={editLoading}
+                            value={personalEmail}
+                            onChange={(e) => setPersonalEmail(e.target.value)}
+                            className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                          />
+                        </div>
+                        <div className="space-y-1 text-left sm:col-span-2">
+                          <label className="block text-[9px] font-mono font-bold text-slate-455 dark:text-slate-450 uppercase tracking-widest">G-Drive Link of Your Photo</label>
+                          <input
+                            type="text"
+                            required
+                            disabled={editLoading}
+                            value={photoDriveLink}
+                            onChange={(e) => setPhotoDriveLink(e.target.value)}
+                            className="w-full px-4 py-2 rounded-xl border border-slate-800 bg-slate-955 bg-slate-950 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                          />
+                          <p className="text-[10px] text-slate-500 font-medium leading-relaxed mt-1 font-sans">
+                            Upload your photo to Google Drive, set sharing to &apos;Anyone with the link&apos; → Viewer, then paste the file link here.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
