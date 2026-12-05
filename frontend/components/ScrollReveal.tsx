@@ -5,52 +5,50 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 interface ScrollRevealProps {
   children: ReactNode;
   className?: string;
+  delayMs?: number;
 }
 
-export default function ScrollReveal({ children, className = '' }: ScrollRevealProps) {
+export default function ScrollReveal({
+  children,
+  className = '',
+  delayMs = 0,
+}: ScrollRevealProps) {
   const [isVisible, setIsVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    // Check user preference for motion. Disable animation if reduced motion is requested.
+    const el = containerRef.current;
+    if (!el) return;
+
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (mediaQuery.matches) {
-      setIsVisible(true);
-      return;
+    if (mediaQuery.matches || typeof IntersectionObserver === 'undefined') {
+      const id = requestAnimationFrame(() => setIsVisible(true));
+      return () => cancelAnimationFrame(id);
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
           setIsVisible(true);
-          // Once revealed, disconnect the observer to prevent repetitive animations
-          if (containerRef.current) {
-            observer.unobserve(containerRef.current);
-          }
+          observer.unobserve(el);
         }
       },
       {
-        threshold: 0.1, // Trigger when 10% of the component is in view
-        rootMargin: '0px 0px -40px 0px', // Trigger slightly before entering screen center
+        threshold: 0.08,
+        rootMargin: '0px 0px -32px 0px',
       }
     );
 
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   return (
     <div
       ref={containerRef}
-      className={`transition-all duration-1000 ease-out transform-gpu ${
-        isVisible
-          ? 'opacity-100 translate-y-0 blur-0'
-          : 'opacity-0 translate-y-10 blur-[4px] pointer-events-none'
+      style={delayMs > 0 ? { transitionDelay: `${delayMs}ms` } : undefined}
+      className={`transition-[opacity,transform] duration-500 ease-out will-change-transform ${
+        isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
       } ${className}`}
     >
       {children}

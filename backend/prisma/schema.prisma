@@ -26,6 +26,7 @@ model Subject {
   updatedAt DateTime   @updatedAt
 
   @@index([semester])
+  @@index([semester, name])
 }
 
 model Resource {
@@ -41,6 +42,9 @@ model Resource {
 
   @@index([subjectId])
   @@index([type])
+  @@index([createdAt])
+  @@index([subjectId, createdAt])
+  @@index([type, createdAt])
 }
 
 enum Role {
@@ -57,6 +61,8 @@ model User {
   juniorProfile JuniorProfile?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+
+  @@index([role, createdAt])
 }
 
 model JuniorProfile {
@@ -80,4 +86,3 @@ model JuniorProfile {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
-

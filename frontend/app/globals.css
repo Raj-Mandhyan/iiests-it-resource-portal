@@ -1,154 +1,100 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-primary: #4f46e5;
-  --color-brand-secondary: #7c3aed;
+  --color-brand-primary: #6366f1;
+  --color-brand-secondary: #8b5cf6;
   --color-brand-accent: #06b6d4;
-  
-  --animate-fade-in: fade-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  --animate-slide-up: slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  --animate-pulse-glow: pulse-glow 2s infinite ease-in-out;
-  --animate-scanline: scanline 8s linear infinite;
-
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes slide-up {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes pulse-glow {
-    0%, 100% {
-      opacity: 0.6;
-      box-shadow: 0 0 12px rgba(99, 102, 241, 0.15);
-    }
-    50% {
-      opacity: 1;
-      box-shadow: 0 0 20px rgba(99, 102, 241, 0.35);
-    }
-  }
-  @keyframes scanline {
-    from { transform: translateY(-100%); }
-    to { transform: translateY(100%); }
-  }
+  --color-surface-canvas: #090d16;
+  --color-surface-card: #0f1623;
+  --color-surface-elevated: #161f30;
 }
 
 :root {
-  --background: #fafbfe;
-  --foreground: #0f172a;
+  color-scheme: dark;
+  --background: #090d16;
+  --foreground: #f8fafc;
+  --surface-card: #0f1623;
+  --surface-elevated: #161f30;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #020617;
-    --foreground: #f8fafc;
-  }
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow-x: hidden;
+  min-height: 100dvh;
 }
 
-/* Translucent Tech Grid Pattern */
-.bg-tech-grid {
-  background-image: 
-    linear-gradient(to right, rgba(99, 102, 241, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(99, 102, 241, 0.04) 1px, transparent 1px);
-  background-size: 32px 32px;
+/* Accessible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
 }
 
-.dark .bg-tech-grid {
-  background-image: 
-    linear-gradient(to right, rgba(99, 102, 241, 0.02) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(99, 102, 241, 0.02) 1px, transparent 1px);
+/* Subtle architectural grid background */
+.bg-portal-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 
-/* Technical Dot Pattern */
-.bg-tech-dots {
-  background-image: radial-gradient(rgba(99, 102, 241, 0.08) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
+/* Subtle radial hero spotlight (minimal, non-garish) */
+.bg-hero-glow {
+  background-image: radial-gradient(
+    ellipse 70% 50% at 50% -10%,
+    rgba(99, 102, 241, 0.14),
+    transparent 70%
+  );
 }
 
-.dark .bg-tech-dots {
-  background-image: radial-gradient(rgba(99, 102, 241, 0.04) 1px, transparent 1px);
+/* Hide scrollbars cleanly for horizontal mobile pill rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-/* Premium Scrollbar */
+/* Clean custom scrollbars for desktop */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.3);
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
+  background: rgba(148, 163, 184, 0.38);
 }
 
-/* Scanline Effect */
-.scanline-effect::after {
-  content: " ";
-  display: block;
-  position: absolute;
-  top: 0; left: 0; bottom: 0; right: 0;
-  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-  z-index: 2;
-  background-size: 100% 2px, 3px 100%;
-  pointer-events: none;
+/* Safe-area bottom padding helper for fixed mobile bottom nav */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Tech card clip effect */
-.tech-clip {
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
-
-.tech-clip-sm {
-  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
-}
-
-/* Custom Keyframes and Utility Transitions */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideInRight {
-  from { transform: translateX(30px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.25; transform: scale(1) translate(-50%, -50%); }
-  50% { opacity: 0.35; transform: scale(1.06) translate(-50%, -50%); }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-slide-in-right {
-  animation: slideInRight 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 6s ease-in-out infinite;
-}
-
-

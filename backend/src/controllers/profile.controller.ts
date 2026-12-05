@@ -1,7 +1,14 @@
 import { Response, NextFunction } from 'express';
-import { prisma } from '../config/db';
+import { prisma, DB_TX_OPTIONS } from '../config/db';
 import { AppError } from '../middleware/error.middleware';
-import { isValidEmail, isValidGoogleDriveUrl } from '../utils/validation.helper';
+import {
+  INPUT_LIMITS,
+  exceedsMaxLength,
+  isValidEmail,
+  isValidGoogleDriveUrl,
+  isValidHttpUrl,
+} from '../utils/validation.helper';
+import { invalidateUserAuthCache } from '../services/session.service';
 
 export const getProfile = async (
   req: any,
@@ -14,7 +21,6 @@ export const getProfile = async (
       return next(new AppError('Not authenticated.', 401));
     }
 
-    // Fetch user and profile
     const profile = await prisma.juniorProfile.findUnique({
       where: { userId: req.user.id },
       include: {
@@ -42,6 +48,7 @@ export const getProfile = async (
       },
     };
 
+    res.setHeader('Cache-Control', 'private, no-store');
     res.status(200).json({
       success: true,
       data: responseData,
@@ -79,21 +86,15 @@ export const updateProfile = async (
       photoDriveLink,
     } = req.body;
 
-    // Check if JuniorProfile exists
-    const existingProfile = await prisma.juniorProfile.findUnique({
-      where: { userId: req.user.id },
-    });
-
-    if (!existingProfile) {
-      res.status(404);
-      return next(new AppError('Junior profile not found.', 404));
-    }
-
-    // Validate inputs
+    // Validate inputs BEFORE querying DB so invalid requests fail fast without DB load
     if (fullName !== undefined) {
       if (typeof fullName !== 'string' || fullName.trim().length < 2) {
         res.status(400);
         return next(new AppError('Full Name must be at least 2 characters.', 400));
+      }
+      if (exceedsMaxLength(fullName, INPUT_LIMITS.FULL_NAME_MAX)) {
+        res.status(400);
+        return next(new AppError(`Full Name must be at most ${INPUT_LIMITS.FULL_NAME_MAX} characters.`, 400));
       }
     }
 
@@ -105,38 +106,40 @@ export const updateProfile = async (
       }
     }
 
-    if (city !== undefined && (typeof city !== 'string' || city.trim() === '')) {
+    if (city !== undefined && (typeof city !== 'string' || city.trim() === '' || exceedsMaxLength(city, INPUT_LIMITS.CITY_MAX))) {
       res.status(400);
-      return next(new AppError('City cannot be empty.', 400));
+      return next(new AppError(`City cannot be empty and must be at most ${INPUT_LIMITS.CITY_MAX} characters.`, 400));
     }
 
-    if (state !== undefined && (typeof state !== 'string' || state.trim() === '')) {
+    if (state !== undefined && (typeof state !== 'string' || state.trim() === '' || exceedsMaxLength(state, INPUT_LIMITS.STATE_MAX))) {
       res.status(400);
-      return next(new AppError('State cannot be empty.', 400));
+      return next(new AppError(`State cannot be empty and must be at most ${INPUT_LIMITS.STATE_MAX} characters.`, 400));
     }
 
     if (hostel !== undefined) {
       const allowedHostels = ['H-7', 'H-8', 'H-9', 'H-10', 'H-11', 'Nivedita Hall of Residence', 'Day Scholar'];
       if (typeof hostel !== 'string' || !allowedHostels.includes(hostel.trim())) {
         res.status(400);
-        return next(new AppError('Hostel must be one of: H-7, H-8, H-9, H-10, H-11, Nivedita Hall of Residence, Day Scholar.', 400));
+        return next(
+          new AppError(
+            'Hostel must be one of: H-7, H-8, H-9, H-10, H-11, Nivedita Hall of Residence, Day Scholar.',
+            400
+          )
+        );
       }
     }
 
-    const finalHostel = hostel !== undefined ? hostel.trim() : existingProfile.hostel;
-    const finalRoom = room !== undefined ? (room ? room.trim() : null) : existingProfile.room;
-
-    if (finalHostel !== 'Day Scholar') {
-      if (!finalRoom || finalRoom.trim() === '') {
+    if (room !== undefined && room !== null) {
+      if (typeof room !== 'string' || exceedsMaxLength(room, INPUT_LIMITS.ROOM_MAX)) {
         res.status(400);
-        return next(new AppError('Room Number is required for hostel residents.', 400));
+        return next(new AppError(`Room Number must be at most ${INPUT_LIMITS.ROOM_MAX} characters.`, 400));
       }
     }
 
-    let parsedDob: Date | undefined = undefined;
+    let parsedDob: Date | null | undefined = undefined;
     if (dateOfBirth !== undefined) {
       if (dateOfBirth === null || dateOfBirth === '') {
-        parsedDob = null as any;
+        parsedDob = null;
       } else {
         const dobDate = new Date(dateOfBirth);
         if (isNaN(dobDate.getTime())) {
@@ -151,9 +154,19 @@ export const updateProfile = async (
       }
     }
 
-    if (hobbies !== undefined && (typeof hobbies !== 'string' || hobbies.trim() === '')) {
+    if (hobbies !== undefined && (typeof hobbies !== 'string' || hobbies.trim() === '' || exceedsMaxLength(hobbies, INPUT_LIMITS.HOBBIES_MAX))) {
       res.status(400);
-      return next(new AppError('Hobbies description is required.', 400));
+      return next(new AppError(`Hobbies description is required (max ${INPUT_LIMITS.HOBBIES_MAX} characters).`, 400));
+    }
+
+    if (bio !== undefined && bio !== null && (typeof bio !== 'string' || exceedsMaxLength(bio, INPUT_LIMITS.BIO_MAX))) {
+      res.status(400);
+      return next(new AppError(`Bio must be at most ${INPUT_LIMITS.BIO_MAX} characters.`, 400));
+    }
+
+    if (interests !== undefined && interests !== null && (typeof interests !== 'string' || exceedsMaxLength(interests, INPUT_LIMITS.INTERESTS_MAX))) {
+      res.status(400);
+      return next(new AppError(`Interests must be at most ${INPUT_LIMITS.INTERESTS_MAX} characters.`, 400));
     }
 
     if (personalEmail !== undefined) {
@@ -166,39 +179,51 @@ export const updateProfile = async (
     if (photoDriveLink !== undefined) {
       if (typeof photoDriveLink !== 'string' || !isValidGoogleDriveUrl(photoDriveLink)) {
         res.status(400);
-        return next(new AppError('Invalid photo Google Drive link. Must be a valid Google Drive URL.', 400));
+        return next(
+          new AppError('Invalid photo Google Drive link. Must be a valid HTTPS Google Drive URL.', 400)
+        );
       }
     }
 
-    // URL validations
-    const validateUrl = (urlStr: string, fieldName: string) => {
-      if (urlStr && urlStr.trim() !== '') {
-        try {
-          new URL(urlStr.trim());
-        } catch {
-          throw new AppError(`Invalid URL format for ${fieldName}.`, 400);
-        }
-      }
-    };
-
-    try {
-      if (github !== undefined) validateUrl(github, 'GitHub URL');
-      if (linkedin !== undefined) validateUrl(linkedin, 'LinkedIn URL');
-    } catch (err: any) {
+    // SEC-02: Enforce http:// or https:// protocols only (rejects javascript:, data:, etc.)
+    if (github !== undefined && github !== null && typeof github === 'string' && github.trim() !== '' && !isValidHttpUrl(github)) {
       res.status(400);
-      return next(err);
+      return next(new AppError('Invalid URL format for GitHub URL. Must start with http:// or https://.', 400));
+    }
+    if (linkedin !== undefined && linkedin !== null && typeof linkedin === 'string' && linkedin.trim() !== '' && !isValidHttpUrl(linkedin)) {
+      res.status(400);
+      return next(new AppError('Invalid URL format for LinkedIn URL. Must start with http:// or https://.', 400));
     }
 
-    // Update in transaction to keep User name in sync with JuniorProfile fullName
+    // Atomic read-verify-update transaction with minimal select
     const updatedProfile = await prisma.$transaction(async (tx) => {
-      if (fullName !== undefined) {
+      const existingProfile = await tx.juniorProfile.findUnique({
+        where: { userId: req.user.id },
+        select: { hostel: true, room: true, fullName: true },
+      });
+
+      if (!existingProfile) {
+        throw new AppError('Junior profile not found.', 404);
+      }
+
+      const finalHostel = hostel !== undefined ? hostel.trim() : existingProfile.hostel;
+      const finalRoom = room !== undefined ? (room ? room.trim() : null) : existingProfile.room;
+
+      if (finalHostel !== 'Day Scholar' && (!finalRoom || finalRoom.trim() === '')) {
+        throw new AppError('Room Number is required for hostel residents.', 400);
+      }
+
+      const shouldUpdateUserName =
+        fullName !== undefined && fullName.trim() !== existingProfile.fullName;
+
+      if (shouldUpdateUserName) {
         await tx.user.update({
           where: { id: req.user.id },
           data: { name: fullName.trim() },
         });
       }
 
-      return await tx.juniorProfile.update({
+      return tx.juniorProfile.update({
         where: { userId: req.user.id },
         data: {
           fullName: fullName !== undefined ? fullName.trim() : undefined,
@@ -206,9 +231,14 @@ export const updateProfile = async (
           city: city !== undefined ? city.trim() : undefined,
           state: state !== undefined ? state.trim() : undefined,
           hostel: hostel !== undefined ? hostel.trim() : undefined,
-          room: hostel !== undefined && hostel.trim() === 'Day Scholar'
-            ? null
-            : (room !== undefined ? (room ? room.trim() : null) : undefined),
+          room:
+            hostel !== undefined && hostel.trim() === 'Day Scholar'
+              ? null
+              : room !== undefined
+                ? room
+                  ? room.trim()
+                  : null
+                : undefined,
           hobbies: hobbies !== undefined ? hobbies.trim() : undefined,
           dateOfBirth: parsedDob !== undefined ? parsedDob : undefined,
           bio: bio !== undefined ? (bio ? bio.trim() : null) : undefined,
@@ -229,7 +259,12 @@ export const updateProfile = async (
           },
         },
       });
-    });
+    }, DB_TX_OPTIONS);
+
+    // Keep cached session display name in sync if fullName changed
+    if (fullName !== undefined) {
+      await invalidateUserAuthCache(req.user.id);
+    }
 
     const responseData = {
       ...updatedProfile,

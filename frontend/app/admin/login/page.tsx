@@ -2,26 +2,24 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { api } from '../../../lib/api';
 import Link from 'next/link';
+import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const { user, loading: authLoading, setUser } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Check if already authenticated on mount
   useEffect(() => {
-    const checkSession = async () => {
-      const res = await api.getMe();
-      if (res.success && res.data) {
-        router.push('/admin');
-      }
-    };
-    checkSession();
-  }, [router]);
+    if (!authLoading && user && user.role === 'ADMIN') {
+      router.replace('/admin');
+    }
+  }, [authLoading, user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,13 +32,18 @@ export default function AdminLoginPage() {
     setError(null);
 
     try {
-      const res = await api.login(email, password);
-      if (res.success) {
-        router.push('/admin');
+      const res = await api.login(email.toLowerCase().trim(), password);
+      if (res.success && res.data) {
+        setUser(res.data);
+        if (res.data.role === 'ADMIN') {
+          router.push('/admin');
+        } else {
+          setError('Administrative privileges are required to access the CMS.');
+        }
       } else {
         setError(res.message || 'Invalid email or password.');
       }
-    } catch (err: any) {
+    } catch {
       setError('A connection error occurred. Please try again.');
     } finally {
       setLoading(false);
@@ -48,98 +51,94 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 bg-slate-955 bg-slate-950 transition-colors duration-300 min-h-[calc(100vh-4rem)] bg-tech-dots relative overflow-hidden text-left">
-      {/* Background radial glows */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg h-96 opacity-10 pointer-events-none">
-        <div className="absolute inset-0 rounded-full bg-indigo-500 blur-[80px]" />
-      </div>
-
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 shadow-xl rounded-2xl p-8 space-y-8 relative z-10 tech-clip">
-        
-        {/* Title */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-950/20 text-red-400 text-[9px] font-mono font-bold rounded-md uppercase tracking-widest border border-red-900/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-            SECURE_AUTHORIZATION_REQUIRED
-          </div>
-          <h1 className="text-2xl font-black tracking-tight text-white uppercase mt-4">
-            CMS ADMIN TERMINAL
+    <div className="flex-1 flex items-center justify-center px-3.5 sm:px-6 py-8 md:py-16">
+      <div className="w-full max-w-md rounded-2xl bg-[#0f1623] border border-slate-800/80 p-5 sm:p-7 space-y-6 shadow-xl shadow-black/25">
+        <div className="space-y-1.5 text-center">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/25 text-[11px] font-medium text-amber-300">
+            Admin CMS Access
+          </span>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-50 tracking-tight pt-1">
+            Operator Sign In
           </h1>
-          <p className="text-xs text-slate-400 font-medium">
-            Sign in with administrative credentials to manage catalog records.
+          <p className="text-xs sm:text-sm text-slate-400">
+            Sign in with administrator credentials to manage subjects, resources, and students.
           </p>
         </div>
 
-        {/* Error message */}
         {error && (
-          <div className="p-3.5 bg-rose-950/20 border border-rose-900/30 rounded-xl text-xs font-bold text-rose-400 text-center animate-shake uppercase tracking-wide">
-            ⚠️ AUTH_FAILURE: {error}
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-medium text-rose-300 text-center"
+          >
+            {error}
           </div>
         )}
 
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label
-              htmlFor="email"
-              className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest"
-            >
+            <label htmlFor="admin-email" className="block text-xs font-medium text-slate-300">
               Operator Email
             </label>
             <input
-              id="email"
+              id="admin-email"
               type="email"
+              inputMode="email"
+              autoComplete="email"
               required
               disabled={loading}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="operator@portal.ac"
-              className="w-full px-4 py-3 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+              placeholder="operator@iiests.ac.in"
+              className="w-full h-11 px-3.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="password"
-              className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest"
-            >
-              Security Key
+            <label htmlFor="admin-password" className="block text-xs font-medium text-slate-300">
+              Password
             </label>
-            <input
-              id="password"
-              type="password"
-              required
-              disabled={loading}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-4 py-3 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
-            />
+            <div className="relative">
+              <input
+                id="admin-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                disabled={loading}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter operator password"
+                className="w-full h-11 pl-3.5 pr-16 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
 
           <button
             id="login-btn"
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center py-3 px-4 bg-indigo-650 hover:bg-indigo-600 text-white font-bold rounded-xl shadow-md transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:scale-100 cursor-pointer text-xs uppercase tracking-wider border border-indigo-700/25 mt-6"
+            className="w-full min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 mt-2"
           >
             {loading ? (
-              <div className="flex items-center gap-2">
-                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                <span>Executing handshake...</span>
-              </div>
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span>Verifying...</span>
+              </>
             ) : (
-              'Establish Connection'
+              'Sign in to CMS'
             )}
           </button>
         </form>
 
-        <div className="text-center pt-2">
-          <Link
-            href="/"
-            className="text-[10px] font-mono font-bold text-slate-400 hover:text-indigo-400 transition-colors uppercase tracking-wider"
-          >
-            ← Student Terminal
+        <div className="pt-4 border-t border-slate-800/80 text-center">
+          <Link href="/" className="text-xs text-slate-400 hover:text-indigo-300 transition-colors">
+            ← Return to Student Portal
           </Link>
         </div>
       </div>

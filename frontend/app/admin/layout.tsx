@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
-import { api } from '../../lib/api';
+import { useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function AdminLayout({
   children,
@@ -12,141 +12,123 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, loading: loadingAuth, logout } = useAuth();
 
-  const [adminUser, setAdminUser] = useState<{ id: string; gsuiteEmail: string; email: string; role: string } | null>(null);
-  const [loadingAuth, setLoadingAuth] = useState(true);
+  const isAdmin = Boolean(user && user.role === 'ADMIN');
 
   useEffect(() => {
-    // If we are on the login page, skip authentication checks
-    if (pathname === '/admin/login') {
-      setLoadingAuth(false);
-      return;
+    if (pathname === '/admin/login' || loadingAuth) return;
+
+    if (!user) {
+      router.replace('/admin/login');
+    } else if (user.role !== 'ADMIN') {
+      router.replace('/');
     }
-
-    const checkAuth = async () => {
-      try {
-        const res = await api.getMe();
-        if (res.success && res.data) {
-          setAdminUser(res.data);
-          setLoadingAuth(false);
-        } else {
-          router.push('/admin/login');
-        }
-      } catch (err) {
-        router.push('/admin/login');
-      }
-    };
-
-    checkAuth();
-  }, [pathname, router]);
+  }, [pathname, loadingAuth, user, router]);
 
   const handleLogout = async () => {
-    try {
-      const res = await api.logout();
-      if (res.success) {
-        setAdminUser(null);
-        router.push('/admin/login');
-      } else {
-        alert(res.message || 'Logout failed.');
-      }
-    } catch (err) {
-      alert('An error occurred during logout.');
+    const ok = await logout();
+    if (ok) {
+      router.push('/admin/login');
     }
   };
 
   const navItems = [
     { label: 'Overview', href: '/admin' },
-    { label: 'Manage Subjects', href: '/admin/subjects' },
-    { label: 'Manage Resources', href: '/admin/resources' },
-    { label: 'Manage Admins', href: '/admin/admins' },
-    { label: 'Manage Juniors', href: '/admin/juniors' },
+    { label: 'Subjects', href: '/admin/subjects' },
+    { label: 'Resources', href: '/admin/resources' },
+    { label: 'Juniors', href: '/admin/juniors' },
+    { label: 'Operators', href: '/admin/admins' },
   ];
 
-  // If currently on login page, render the page content directly
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
 
-  // Display verification loading spinner
-  if (loadingAuth) {
+  if (loadingAuth || !isAdmin) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-900 transition-colors">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-3 font-semibold">Verifying administrator session...</p>
+      <div className="flex-1 flex flex-col items-center justify-center py-20 gap-3">
+        <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-slate-400">Verifying administrator session...</p>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-      {/* Sidebar Navigation */}
-      <aside className="w-full md:w-64 bg-white dark:bg-slate-900 border-b md:border-b-0 md:border-r border-slate-200/60 dark:border-slate-850 flex flex-col shrink-0 relative z-20">
-        <div className="p-6 border-b border-slate-200/60 dark:border-slate-850 hidden md:block">
-          <div className="flex flex-col">
-            <span className="text-sm font-black tracking-widest text-indigo-650 dark:text-indigo-400 uppercase font-mono">
-              CTRL_CENTER
-            </span>
-            <span className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wider mt-1">
-              IT Catalog Manager v1.0
-            </span>
+    <div className="flex-1 flex flex-col md:flex-row w-full max-w-7xl mx-auto">
+      {/* MOBILE HORIZONTAL ADMIN SUB-NAV */}
+      <div className="md:hidden sticky top-14 z-20 bg-[#090d16]/95 backdrop-blur-md border-b border-slate-800/80 px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {navItems.map((item) => {
+          const isActive = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`shrink-0 h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center transition-colors ${
+                isActive
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-[#0f1623] border border-slate-800 text-slate-300'
+              }`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* DESKTOP SIDEBAR */}
+      <aside className="hidden md:flex w-60 shrink-0 border-r border-slate-800/80 bg-[#0b101c]/70 flex-col justify-between p-4 sticky top-16 h-[calc(100dvh-4rem)]">
+        <div className="space-y-6">
+          <div className="px-3 pt-1">
+            <p className="text-[11px] font-mono font-semibold text-indigo-400 uppercase tracking-wider">
+              Admin CMS
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5 truncate">
+              {user?.gsuiteEmail || user?.email}
+            </p>
           </div>
+
+          <nav aria-label="Admin navigation" className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Sidebar Nav Items */}
-        <nav className="flex-1 p-4 space-y-1.5 flex md:flex-col flex-row overflow-x-auto md:overflow-x-visible">
-          {navItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`w-full flex items-center px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-200 whitespace-nowrap md:whitespace-normal ${
-                  isActive
-                    ? 'bg-indigo-650 dark:bg-indigo-600 text-white shadow-md shadow-indigo-500/10'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-850 hover:text-indigo-650 dark:hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Email & Sign Out Section (responsive layout) */}
-        <div className="p-4 border-t border-slate-200/60 dark:border-slate-850 flex md:flex-col flex-row items-center md:items-stretch justify-between gap-4 bg-slate-50/50 dark:bg-slate-900/40 md:bg-transparent">
-          {adminUser && (
-            <div className="text-left text-xs text-slate-550 dark:text-slate-400 truncate max-w-[200px] md:max-w-none space-y-1">
-              <span className="hidden md:block font-bold text-[8px] uppercase tracking-widest text-slate-400 dark:text-slate-500">OPERATOR_ID</span>
-              <span className="font-semibold truncate block text-[10px] md:text-xs text-slate-800 dark:text-slate-350">{adminUser.gsuiteEmail || adminUser.email}</span>
-            </div>
-          )}
-          <button
-            onClick={handleLogout}
-            className="flex items-center justify-center gap-1.5 px-3 py-1.5 md:py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 dark:hover:bg-rose-900/35 text-rose-650 dark:text-rose-400 text-[10px] font-bold uppercase tracking-wider rounded-lg border border-rose-250/50 dark:border-rose-900/40 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            Exit Session
-          </button>
-        </div>
-
-        {/* Exit back link */}
-        <div className="p-4 border-t border-slate-200/60 dark:border-slate-850 hidden md:block">
+        <div className="space-y-2 pt-4 border-t border-slate-800/80">
           <Link
             href="/"
-            className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-850 text-slate-650 dark:text-slate-300 text-[10px] font-bold uppercase tracking-wider rounded-xl transition-all border border-slate-200/60 dark:border-slate-800"
+            className="w-full h-9 px-3 rounded-xl bg-[#0f1623] hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 flex items-center justify-center transition-colors"
           >
             ← Student Portal
           </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full h-9 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-xs font-semibold text-rose-400 transition-colors cursor-pointer"
+          >
+            Sign out
+          </button>
         </div>
       </aside>
 
-      {/* Main Administrative content workspace */}
-      <div className="flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-slate-950 relative z-10">
-        <main className="flex-1 p-6 sm:p-8 overflow-y-auto">
-          {children}
-        </main>
+      {/* MAIN ADMIN WORKSPACE */}
+      <div className="flex-1 min-w-0 px-3.5 sm:px-6 lg:px-8 py-4 md:py-8">
+        {children}
       </div>
     </div>
   );

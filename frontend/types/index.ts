@@ -1,7 +1,26 @@
+export interface PaginationMeta {
+  page: number | null;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;
+  pagination?: PaginationMeta;
   message?: string;
+  status?: number;
+}
+
+export interface UserSession {
+  id: string;
+  gsuiteEmail: string;
+  email: string;
+  role: string;
+  name?: string | null;
 }
 
 export type ResourceType = 'NOTES' | 'SYLLABUS' | 'LAB' | 'QUESTION_PAPER' | 'REFERENCE';

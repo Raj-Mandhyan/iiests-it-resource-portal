@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
+import { PaginationMeta } from '../../../types';
 
 interface AdminUser {
   id: string;
@@ -12,94 +14,86 @@ interface AdminUser {
   updatedAt: string;
 }
 
+const ADMINS_PAGE_SIZE = 20;
+const inputClass =
+  'w-full h-11 px-3.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500';
+
 export default function ManageAdminsPage() {
+  const { user: currentUser } = useAuth();
   const [admins, setAdmins] = useState<AdminUser[]>([]);
-  const [currentUser, setCurrentUser] = useState<{ id: string; email: string } | null>(null);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
-  // Modal states
+
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
 
-  // Form states
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [formSuccess, setFormSuccess] = useState<string | null>(null);
 
-  const fetchAdminsAndMe = async () => {
+  const fetchAdmins = useCallback(async (targetPage = page) => {
     setLoading(true);
     setError(null);
     try {
-      const [adminsRes, meRes] = await Promise.all([api.getAdmins(), api.getMe()]);
-      if (adminsRes.success && adminsRes.data) {
-        setAdmins(adminsRes.data);
+      const res = await api.getAdmins({ page: targetPage, limit: ADMINS_PAGE_SIZE });
+      if (res.success && res.data) {
+        setAdmins(res.data);
+        setPagination(res.pagination || null);
       } else {
-        setError(adminsRes.message || 'Failed to fetch administrator list.');
+        setError(res.message || 'Failed to fetch administrators.');
       }
-      if (meRes.success && meRes.data) {
-        setCurrentUser(meRes.data);
-      }
-    } catch (err) {
-      setError('A connection error occurred. Please try again.');
+    } catch {
+      setError('A connection error occurred.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]);
 
   useEffect(() => {
-    fetchAdminsAndMe();
-  }, []);
+    const id = requestAnimationFrame(() => {
+      void fetchAdmins(page);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [page, fetchAdmins]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    setFormSuccess(null);
 
-    // Client-side validation
-    if (!fullName || !email || !password || !confirmPassword) {
+    if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
       setFormError('Please fill in all fields.');
       return;
     }
-
     if (password.length < 8) {
       setFormError('Password must be at least 8 characters long.');
       return;
     }
-
     if (password !== confirmPassword) {
       setFormError('Passwords do not match.');
       return;
     }
 
     setFormLoading(true);
-
     try {
-      const res = await api.createAdmin({ name: fullName, email, password });
+      const res = await api.createAdmin({ name: fullName.trim(), email: email.trim(), password });
       if (res.success) {
-        setFormSuccess('Administrator account created successfully.');
         setFullName('');
         setEmail('');
         setPassword('');
         setConfirmPassword('');
-        await fetchAdminsAndMe();
-        setTimeout(() => {
-          setShowCreateModal(false);
-          setFormSuccess(null);
-        }, 1500);
+        setShowCreateModal(false);
+        void fetchAdmins(page);
       } else {
         setFormError(res.message || 'Failed to create administrator.');
       }
-    } catch (err) {
-      setFormError('A connection error occurred. Please try again.');
+    } catch {
+      setFormError('A connection error occurred.');
     } finally {
       setFormLoading(false);
     }
@@ -114,110 +108,130 @@ export default function ManageAdminsPage() {
       if (res.success) {
         setShowDeleteModal(false);
         setDeleteTarget(null);
-        await fetchAdminsAndMe();
+        void fetchAdmins(page);
       } else {
         setError(res.message || 'Failed to delete administrator.');
       }
-    } catch (err) {
-      setError('A connection error occurred. Please try again.');
+    } catch {
+      setError('A connection error occurred.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6 w-full max-w-6xl mx-auto animate-fade-in text-left">
-      {/* Title Block */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-850 pb-6">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
         <div>
-          <span className="text-[9px] font-mono font-bold text-indigo-400 uppercase tracking-widest">
-            AUTHENTICATED_OPERATORS
-          </span>
-          <h2 className="text-3xl font-black text-white tracking-tight uppercase mt-1">
-            Operator Management
-          </h2>
-          <p className="text-xs text-slate-400 mt-1">
-            Create, view, and manage administrator accounts authorized to commit catalog updates.
-          </p>
+          <p className="text-xs font-mono text-indigo-400 uppercase tracking-wider">Operators</p>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-50 tracking-tight mt-0.5">
+            Manage Administrators
+          </h1>
         </div>
         <button
+          type="button"
           onClick={() => {
             setFormError(null);
-            setFormSuccess(null);
             setShowCreateModal(true);
           }}
-          className="flex items-center gap-2 px-4 py-2.5 bg-indigo-650 hover:bg-indigo-600 text-white font-bold rounded-xl shadow-md transition-all active:scale-95 cursor-pointer text-xs uppercase tracking-wider border border-indigo-500/30"
+          className="min-h-[42px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          Add Operator
+          + Add Operator
         </button>
       </div>
 
-      {/* Error Message */}
       {error && (
-        <div className="p-4 bg-rose-955 bg-rose-950/20 border border-rose-900/35 rounded-xl text-center max-w-xl mx-auto space-y-3 animate-shake">
-          <p className="text-rose-450 dark:text-rose-450 font-bold text-xs uppercase tracking-wide">⚠️ CONNECTION_ERROR: {error}</p>
-          <button
-            onClick={fetchAdminsAndMe}
-            className="px-3.5 py-1.5 bg-rose-650 hover:bg-rose-600 text-white rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors"
-          >
-            Retry Handshake
-          </button>
+        <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-4 text-xs text-rose-300">
+          {error}
         </div>
       )}
 
-      {/* Main List Table */}
       {loading && admins.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-3">
-          <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Syncing operators list...</p>
+        <div className="space-y-2.5">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-16 rounded-xl bg-[#0f1623] border border-slate-800/80 animate-pulse" />
+          ))}
         </div>
       ) : (
-        <div className="bg-slate-900 border border-slate-850 shadow-sm rounded-2xl overflow-hidden tech-clip">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-950/50 border-b border-slate-850 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                  <th className="px-6 py-4">Full Name</th>
-                  <th className="px-6 py-4">Operator Email</th>
-                  <th className="px-6 py-4">System Role</th>
-                  <th className="px-6 py-4">Authorization Date</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+        <>
+          {/* MOBILE CARDS */}
+          <div className="md:hidden space-y-2.5">
+            {admins.map((admin) => {
+              const isSelf = currentUser && admin.id === currentUser.id;
+              return (
+                <div
+                  key={admin.id}
+                  className="rounded-xl bg-[#0f1623] border border-slate-800/80 p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-100 truncate">
+                      {admin.name || 'Administrator'}
+                    </p>
+                    <p className="text-xs font-mono text-slate-400 truncate">{admin.email}</p>
+                  </div>
+                  {isSelf ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 font-mono text-[11px] shrink-0">
+                      You
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteTarget(admin);
+                        setShowDeleteModal(true);
+                      }}
+                      className="min-h-[36px] px-3 rounded-lg bg-rose-500/10 border border-rose-500/25 text-xs font-medium text-rose-400 shrink-0 cursor-pointer"
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* DESKTOP TABLE */}
+          <div className="hidden md:block rounded-2xl bg-[#0f1623] border border-slate-800/80 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950/60 border-b border-slate-800/80 text-slate-400 font-medium">
+                <tr>
+                  <th className="px-5 py-3.5">Full Name</th>
+                  <th className="px-5 py-3.5">Email</th>
+                  <th className="px-5 py-3.5">Role</th>
+                  <th className="px-5 py-3.5">Created</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-850 text-slate-300 font-medium">
+              <tbody className="divide-y divide-slate-800/70">
                 {admins.map((admin) => {
                   const isSelf = currentUser && admin.id === currentUser.id;
                   return (
-                    <tr key={admin.id} className="hover:bg-slate-850/30 transition-colors">
-                      <td className="px-6 py-4 font-bold text-white uppercase">{admin.name || 'SYSTEM_OPERATOR'}</td>
-                      <td className="px-6 py-4 font-mono text-[11px] text-slate-400">{admin.email}</td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-mono font-bold bg-indigo-950/50 text-indigo-400 border border-indigo-900/30 uppercase tracking-widest">
+                    <tr key={admin.id} className="hover:bg-slate-800/30 transition-colors">
+                      <td className="px-5 py-3.5 font-semibold text-slate-100">
+                        {admin.name || 'Administrator'}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-slate-300">{admin.email}</td>
+                      <td className="px-5 py-3.5">
+                        <span className="px-2 py-0.5 rounded bg-indigo-500/12 border border-indigo-500/25 font-mono text-[11px] text-indigo-300">
                           {admin.role}
                         </span>
                       </td>
-                      <td className="px-6 py-4 font-mono text-slate-500">
-                        {new Date(admin.createdAt).toLocaleDateString(undefined, {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        }).toUpperCase()}
+                      <td className="px-5 py-3.5 font-mono text-slate-400">
+                        {new Date(admin.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-5 py-3.5 text-right">
                         {isSelf ? (
-                          <span className="text-[8px] font-mono font-black text-indigo-400 uppercase tracking-widest bg-indigo-950/50 px-2 py-1 rounded border border-indigo-900/30">
-                            Active Shell
+                          <span className="px-2.5 py-1 rounded bg-indigo-500/12 text-indigo-300 font-mono text-[11px]">
+                            Active Session
                           </span>
                         ) : (
                           <button
+                            type="button"
                             onClick={() => {
                               setDeleteTarget(admin);
                               setShowDeleteModal(true);
                             }}
-                            className="px-3 py-1.5 bg-rose-950/20 hover:bg-rose-900/35 text-rose-400 border border-rose-900/30 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 font-medium cursor-pointer"
                           >
                             Revoke
                           </button>
@@ -229,157 +243,79 @@ export default function ManageAdminsPage() {
               </tbody>
             </table>
           </div>
-        </div>
+
+          {pagination && pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2 text-xs">
+              <span className="font-mono text-slate-400">
+                Page {pagination.page ?? page} / {pagination.totalPages} ({pagination.total})
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={(pagination.page ?? page) <= 1}
+                  className="min-h-[38px] px-3 rounded-lg bg-[#0f1623] border border-slate-800 text-slate-200 disabled:opacity-40 cursor-pointer"
+                >
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={!pagination.hasMore}
+                  className="min-h-[38px] px-3 rounded-lg bg-[#0f1623] border border-slate-800 text-slate-200 disabled:opacity-40 cursor-pointer"
+                >
+                  Next →
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* CREATE MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 shadow-2xl rounded-2xl p-6 space-y-6 tech-clip">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3.5">
-              <h3 className="text-lg font-black text-white uppercase tracking-tight">
-                Add Operator Account
-              </h3>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="text-slate-400 hover:text-slate-200 cursor-pointer"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
+          onClick={() => setShowCreateModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#0f1623] border border-slate-800 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-100">Add Administrator</h2>
+              <button type="button" onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-200 px-2 py-1 cursor-pointer">
+                ✕
               </button>
             </div>
-
-            {formError && (
-              <div className="p-3 bg-rose-955 bg-rose-950/20 border border-rose-900/30 rounded-xl text-xs font-bold text-rose-400 text-center animate-shake uppercase tracking-wide">
-                ⚠️ ERROR: {formError}
-              </div>
-            )}
-
-            {formSuccess && (
-              <div className="p-3 bg-emerald-955 bg-emerald-950/20 border border-emerald-900/30 rounded-xl text-xs font-bold text-emerald-400 text-center uppercase tracking-wide">
-                SUCCESS: {formSuccess}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest text-left">
-                  Operator Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  disabled={formLoading}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. John Doe"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest text-left">
-                  Operator Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  disabled={formLoading}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="operator@portal.ac"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest text-left">
-                  Operator Key Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    disabled={formLoading}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-200 cursor-pointer"
-                  >
-                    {showPassword ? (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                      </svg>
-                    ) : (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
-                  </button>
+            <form onSubmit={handleCreateSubmit} className="p-5 space-y-3.5">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
+                  {formError}
                 </div>
-              </div>
-
+              )}
               <div className="space-y-1">
-                <label className="block text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest text-left">
-                  Confirm Key Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    required
-                    disabled={formLoading}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-950 text-white text-xs font-semibold placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-200 cursor-pointer"
-                  >
-                    {showConfirmPassword ? (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                      </svg>
-                    ) : (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
+                <label className="text-xs font-medium text-slate-300 block">Full Name</label>
+                <input type="text" required disabled={formLoading} value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} />
               </div>
-
-              <div className="flex gap-3 pt-4 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="flex-1 py-2.5 px-4 border border-slate-800 text-slate-350 font-bold rounded-xl hover:bg-slate-950 transition-colors cursor-pointer text-xs uppercase tracking-wider text-center"
-                >
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-300 block">Email</label>
+                <input type="email" required disabled={formLoading} value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-300 block">Password (min 8 chars)</label>
+                <input type="password" required disabled={formLoading} value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-300 block">Confirm Password</label>
+                <input type="password" required disabled={formLoading} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowCreateModal(false)} className="min-h-[40px] px-4 rounded-xl border border-slate-800 text-xs font-medium text-slate-300 cursor-pointer">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={formLoading}
-                  className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-550 text-white font-bold rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50 text-xs uppercase tracking-wider cursor-pointer flex items-center justify-center gap-2 border border-indigo-550/20"
-                >
-                  {formLoading ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Creating...</span>
-                    </>
-                  ) : (
-                    'Add'
-                  )}
+                <button type="submit" disabled={formLoading} className="min-h-[40px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer">
+                  {formLoading ? 'Creating...' : 'Create Admin'}
                 </button>
               </div>
             </form>
@@ -389,44 +325,23 @@ export default function ManageAdminsPage() {
 
       {/* DELETE MODAL */}
       {showDeleteModal && deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 shadow-2xl rounded-2xl p-6 space-y-6 tech-clip">
-            <div className="flex items-center gap-3 text-rose-400">
-              <div className="p-2.5 bg-rose-950/45 rounded-xl border border-rose-900/30">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-              </div>
-              <h3 className="text-lg font-black text-white uppercase tracking-tight">
-                Revoke Operator?
-              </h3>
-            </div>
-
-            <div className="space-y-3 text-xs text-slate-400 font-medium text-left">
-              <p className="leading-relaxed">
-                Are you sure you want to revoke the administrative access token for{' '}
-                <strong className="text-white font-bold">{deleteTarget.name || deleteTarget.email}</strong>?
-              </p>
-              <p className="text-[10px] text-rose-400 font-semibold leading-relaxed border border-rose-900/30 p-3 bg-rose-950/10 rounded-xl">
-                ⚠️ REVOCATION IS PERMANENT: The operator will be locked out immediately and all administrative credentials will be deleted from the database.
-              </p>
-            </div>
-
-            <div className="flex gap-3 pt-4 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDeleteModal(false);
-                  setDeleteTarget(null);
-                }}
-                className="flex-1 py-2.5 px-4 border border-slate-800 text-slate-350 font-bold rounded-xl hover:bg-slate-950 transition-colors cursor-pointer text-xs uppercase tracking-wider text-center"
-              >
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
+          onClick={() => setShowDeleteModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#0f1623] border border-rose-500/30 shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base font-semibold text-rose-400">Revoke Administrator?</h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Revoking <strong>{deleteTarget.name || deleteTarget.email}</strong> immediately invalidates their sessions and deletes the operator account.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowDeleteModal(false)} className="min-h-[40px] px-4 rounded-xl border border-slate-800 text-xs font-medium text-slate-300 cursor-pointer">
                 Cancel
               </button>
-              <button
-                onClick={handleDeleteSubmit}
-                className="flex-1 py-2.5 px-4 bg-rose-650 hover:bg-rose-600 text-white font-bold rounded-xl shadow-md transition-all active:scale-95 text-xs uppercase tracking-wider cursor-pointer text-center border border-rose-550/20"
-              >
+              <button type="button" onClick={handleDeleteSubmit} className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer">
                 Revoke Access
               </button>
             </div>

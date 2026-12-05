@@ -8,6 +8,11 @@ import {
 } from '../controllers/subject.controller';
 import { getResourcesBySubjectId } from '../controllers/resource.controller';
 import { requireAuth, requireAdmin } from '../middleware/auth.middleware';
+import {
+  publicReadLimiter,
+  searchLimiter,
+  adminMutationLimiter,
+} from '../middleware/rateLimit.middleware';
 import { isValidCuid } from '../utils/validation.helper';
 import { AppError } from '../middleware/error.middleware';
 
@@ -23,16 +28,18 @@ router.param('id', (req, res, next, id) => {
 });
 
 // Subject CRUD Routes
-router.route('/')
-  .get(getSubjects)
-  .post(requireAuth as any, requireAdmin as any, createSubject);
+router
+  .route('/')
+  .get(publicReadLimiter, searchLimiter, getSubjects)
+  .post(requireAuth as any, requireAdmin as any, adminMutationLimiter, createSubject);
 
-router.route('/:id')
-  .get(getSubjectById)
-  .put(requireAuth as any, requireAdmin as any, updateSubject)
-  .delete(requireAuth as any, requireAdmin as any, deleteSubject);
+router
+  .route('/:id')
+  .get(publicReadLimiter, getSubjectById)
+  .put(requireAuth as any, requireAdmin as any, adminMutationLimiter, updateSubject)
+  .delete(requireAuth as any, requireAdmin as any, adminMutationLimiter, deleteSubject);
 
-// Subject-specific resources
-router.get('/:id/resources', getResourcesBySubjectId);
+// Subject-specific resources (paginated & cached)
+router.get('/:id/resources', publicReadLimiter, getResourcesBySubjectId);
 
 export default router;

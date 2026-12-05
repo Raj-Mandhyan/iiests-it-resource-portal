@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { prisma } from '../config/db';
 import { AppError } from './error.middleware';
+import {
+  SessionTokenPayload,
+  checkTokenRevocation,
+  getAuthenticatedUser,
+} from '../services/session.service';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -11,6 +15,7 @@ export interface AuthenticatedRequest extends Request {
     role: string;
     name?: string | null;
   };
+  tokenPayload?: SessionTokenPayload;
 }
 
 export const requireAuth = async (
@@ -21,7 +26,7 @@ export const requireAuth = async (
   try {
     const token = req.cookies?.token;
 
-    if (!token) {
+    if (!token || typeof token !== 'string') {
       res.status(401);
       return next(new AppError('Authentication required. Please log in.', 401));
     }
@@ -33,25 +38,38 @@ export const requireAuth = async (
       return next(new AppError('Internal Server Error', 500));
     }
 
-    // Verify JWT
-    let decoded: any;
+    // 1. Always verify JWT signature and expiration
+    let decoded: SessionTokenPayload;
     try {
-      decoded = jwt.verify(token, secret);
-    } catch (err) {
+      decoded = jwt.verify(token, secret) as SessionTokenPayload;
+    } catch {
       res.status(401);
       return next(new AppError('Invalid or expired authentication session.', 401));
     }
 
-    // Fetch user from DB
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: {
-        id: true,
-        gsuiteEmail: true,
-        role: true,
-        name: true,
-      },
-    });
+    if (!decoded || !decoded.id) {
+      res.status(401);
+      return next(new AppError('Invalid authentication session.', 401));
+    }
+
+    // 2. Check JWT revocation (jti & user-wide revoked_before)
+    const revocation = await checkTokenRevocation(decoded);
+    if (revocation.status === 'revoked') {
+      res.status(401);
+      return next(new AppError('Session has been revoked. Please log in again.', 401));
+    }
+    if (revocation.status === 'unverifiable') {
+      res.status(503);
+      return next(
+        new AppError(
+          'Authentication service temporarily unavailable. Please try again shortly.',
+          503
+        )
+      );
+    }
+
+    // 3. Retrieve minimal user authorization info (short-lived Redis cache -> Prisma fallback)
+    const user = await getAuthenticatedUser(decoded.id);
 
     if (!user) {
       res.status(401);
@@ -65,6 +83,7 @@ export const requireAuth = async (
       role: user.role,
       name: user.name,
     };
+    req.tokenPayload = decoded;
     next();
   } catch (error) {
     next(error);
